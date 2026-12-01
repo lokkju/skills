@@ -572,6 +572,14 @@ class Linter:
 
     def check_grader(self, case: Case, data: dict, path: Path, label: str = "") -> None:
         kind = data.get("type")
+        if "weight" in data:
+            w = data["weight"]
+            if not isinstance(w, (int, float)) or isinstance(w, bool) or w <= 0:
+                self.error(path, "grader-weight", f"{label}weight must be a number above 0")
+        if "arm" in data and data["arm"] not in GRADER_ARMS:
+            self.error(
+                path, "grader-value", f"{label}arm must be one of {', '.join(sorted(GRADER_ARMS))}"
+            )
         if kind not in GRADER_TYPES:
             self.error(
                 path,
@@ -591,14 +599,6 @@ class Linter:
                 path,
                 "grader-missing-field",
                 f"{label}{kind} grader needs {', '.join(missing)}{where}",
-            )
-        if "weight" in data:
-            w = data["weight"]
-            if not isinstance(w, (int, float)) or isinstance(w, bool) or w <= 0:
-                self.error(path, "grader-weight", f"{label}weight must be a number above 0")
-        if "arm" in data and data["arm"] not in GRADER_ARMS:
-            self.error(
-                path, "grader-value", f"{label}arm must be one of {', '.join(sorted(GRADER_ARMS))}"
             )
 
         def bad(message: str) -> None:

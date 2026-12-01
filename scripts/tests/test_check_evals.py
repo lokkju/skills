@@ -447,6 +447,13 @@ def test_grader_type_weight_and_keys(repo):
     }
 
 
+def test_weight_is_checked_even_when_type_is_unknown(repo):
+    base = repo.plugin()
+    case(base / "evals", "alpha", "x", graders={"g": {"type": "nonsense", "weight": "banana"}})
+    repo.allow("p/alpha")
+    assert rules(repo.lint()) == ["grader-type", "grader-weight"]
+
+
 def test_grader_option_values(repo):
     base = repo.plugin()
     case(
