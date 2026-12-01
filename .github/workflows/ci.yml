@@ -121,7 +121,7 @@ jobs:
         env:
           PLUGIN: ${{ matrix.plugin }}
 
-  # Repo scripts outside any plugin (delegation-stats and its tests).
+  # Repo scripts outside any plugin (delegation-stats, check-evals and their tests).
   scripts:
     name: scripts (${{ matrix.python }})
     runs-on: ubuntu-latest
@@ -143,7 +143,7 @@ jobs:
           uvx "$ruff" check scripts
           uvx "$ruff" format --check scripts
       - name: Tests
-        run: uv run --no-project --with pytest pytest scripts/tests
+        run: uv run --no-project --with pytest --with pyyaml pytest scripts/tests
 
   shell:
     runs-on: ubuntu-latest
@@ -183,6 +183,20 @@ jobs:
           enable-cache: false
       - name: Skill names match their directories
         run: uv run --no-project scripts/check-skill-names.py
+
+  # Static check of the plugins' eval suites (coverage and well-formedness). It runs no evals
+  # and needs no Claude credential; the suites themselves run by hand (AGENTS.md, Eval suites).
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          enable-cache: false
+      - name: Every skill and command has a well-formed eval suite
+        run: uv run --script scripts/check-evals.py
 
   # forge-tracker and term-recorder each carry mcp_stdio.py, since they install separately;
   # forge-tracker's is the source.

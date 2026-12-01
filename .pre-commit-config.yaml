@@ -36,3 +36,9 @@ repos:
         language: system
         files: (^|/)mcp_stdio\.py$|^scripts/sync-mcp-stdio\.py$
         pass_filenames: false
+      - id: check-evals
+        name: every skill and command has a well-formed eval suite
+        entry: uv run --script scripts/check-evals.py
+        language: system
+        files: (^|/)(evals/|SKILL\.md$|commands/[^/]+\.md$|plugin\.json$|marketplace\.json$|\.mcp\.json$)|^scripts/(check-evals\.py|evals-allowlist\.txt)$|^\.gitignore$
+        pass_filenames: false

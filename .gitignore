@@ -24,3 +24,6 @@ __pycache__/
 
 # Engine type declarations, written per Claude Code build by /plugin-types
 **/.claude/types/
+
+# `claude plugin eval` run output, written under each plugin's eval directory
+**/evals/results/
