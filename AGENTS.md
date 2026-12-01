@@ -95,6 +95,8 @@ npm.
 3. Add a target to `.yeet.yaml` shaped like the existing ones: `tag_prefix: <name>--v`, the
    `plugin.json` version file, its own `CHANGELOG.md`, and `exclude_paths` for whatever it has
    that doesn't ship behavior.
+4. Give each skill and command an eval suite (see [Eval suites](#eval-suites)), or add it to
+   `scripts/evals-allowlist.txt` until it has one.
 
 ## Versioning
 
@@ -144,7 +146,8 @@ uvx pre-commit install
 They run JSON and YAML checks, end-of-file and trailing-whitespace fixes, `ruff check` and
 `ruff format` (settings in `ruff.toml`), shellcheck, `scripts/check-skill-names.py`, which
 fails when a skill's frontmatter `name` differs from its directory (`validate` doesn't check
-that), and `scripts/sync-mcp-stdio.py --check`. `uvx pre-commit run --all-files` runs them on everything.
+that), `scripts/sync-mcp-stdio.py --check`, and `scripts/check-evals.py` (see
+[Eval suites](#eval-suites)). `uvx pre-commit run --all-files` runs them on everything.
 
 Ruff is pinned, because a new ruff release can add or tighten a rule and fail `main` with no
 change here. The ruff-pre-commit `rev` in `.pre-commit-config.yaml` is the one source: CI reads
@@ -162,6 +165,8 @@ CI (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `mai
   `ruff format --check` and the pytest suite on Python 3.11 and 3.14 (tmux is installed for
   term-recorder's).
 - `scripts`: the same ruff checks and `scripts/tests` on Python 3.11 and 3.14.
+- `evals`: `scripts/check-evals.py`, that every skill and command has a well-formed eval suite.
+  It runs no evals and needs no Anthropic login or API key.
 - `opencode`: `npm test` for the OpenCode entry, and a check that `npm pack` ships the entry,
   skills and commands but no tests, hooks or `.claude-plugin/`.
 - `shell`: shellcheck on every `*.sh` file and every tracked file with an `sh` or `bash` shebang.
@@ -185,11 +190,71 @@ uv run --no-project --with pytest pytest plugins/term-recorder/tests
 uvx ruff@0.17.4 check plugins/worktree-tidy && uvx ruff@0.17.4 format --check plugins/worktree-tidy
 uv run --no-project --with pytest pytest plugins/worktree-tidy/tests
 uvx ruff@0.17.4 check scripts && uvx ruff@0.17.4 format --check scripts
-uv run --no-project --with pytest pytest scripts/tests
+uv run --no-project --with pytest --with pyyaml pytest scripts/tests
 uv run --no-project scripts/check-skill-names.py
 uv run --no-project scripts/sync-mcp-stdio.py --check
+uv run --script scripts/check-evals.py
 npm test
 ```
+
+## Eval suites
+
+Every skill and command ships an eval suite that `claude plugin eval` runs (Claude Code 2.1.269 or
+later; the command is early access). This is the format from the
+[plugin evals docs](https://code.claude.com/docs/en/plugin-evals), not skill-creator's
+`evals.json`; the two tools don't read each other's files. The suite lives in the plugin, so a
+marketplace install copies it: keep fixtures small.
+
+```text
+plugins/<plugin>/evals/
+  <skill-or-command>/            # one group directory per skill or command, named after it
+    <case>/
+      prompt.md                  # frontmatter: run limits and tools; body: the prompt
+      graders/<name>.md          # one grader per file; frontmatter: type and options
+  mocks/<server>/<tool>.md       # MCP mocks, for a plugin that ships an MCP server
+  results/                       # run output, gitignored
+```
+
+To start a suite, run `claude plugin eval init` from the plugin's directory. It interviews you,
+proposes cases and graders, tries them once and writes the files; those calls are billed to your
+account. `claude plugin eval init --bare <case>` writes a blank `prompt.md` and one `llm` grader
+instead, and makes no model calls. Move the cases under `evals/<skill-or-command>/`: the group
+directory is how a case says what it covers.
+
+`scripts/check-evals.py` holds a suite to these rules:
+
+- At least three cases per skill or command.
+- For a skill, a case that should load it and a near-miss that shouldn't. The trigger grader is
+  `type: tool_used`, `tool: Skill`, with an `input_match` on the skill's name, such as
+  `'"skill"\s*:\s*"(?:[\w-]+:)?<skill>"'`. The near-miss case uses the same grader with
+  `arm: both`, `min: 0` and `max: 0`.
+- Every other case has a grader on the result (the final message or a produced file) and one on
+  the steps taken (`tool_used` or `tool_order`).
+- A plugin with an MCP server has mocks under `evals/mocks/<server>/`, with `mocks/.replay/`
+  committed when it uses `type: agent` mocks.
+- Every case loads: known frontmatter keys, a prompt, at least one grader, every grader file with
+  frontmatter, grader regexes that compile with flags in `flags:` rather than inline `(?i)`, and
+  no `TODO: describe what ...` lines left from `--bare`.
+
+It warns, without failing, on a prompt that names its skill (phrase prompts the way a user would
+type them), an `llm` grader where a free `regex`, `tool_used` or `file_exists` grader would do,
+and `context.scaffold_script`. Skills and commands without a suite yet are listed in
+`scripts/evals-allowlist.txt`; when you write one, delete its line in the same change, since an
+allowlisted item with full coverage fails the check.
+
+CI only checks the files. Run the evals by hand or at release time, with both models pinned so a
+model rollout doesn't read as a plugin regression. Every run is a real model call on your
+account:
+
+```bash
+claude plugin eval plugins/<plugin> --trust-plugin --no-publish \
+  --threshold 0.8 --max-cost-usd 20 --json results.json \
+  --model <pinned> --judge-model <pinned>
+```
+
+`--no-publish` keeps the HTML report local; by default it's published to claude.ai. The
+with-minus-without delta is reported but never changes the exit code. A case that scores 1.0 with
+and without the plugin shows the plugin isn't what made it pass; rewrite it.
 
 ## Commits
 
