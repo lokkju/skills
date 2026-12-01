@@ -1,0 +1,13 @@
+# Skills and commands that don't have an eval suite yet, one <plugin>/<name> per line.
+#
+# scripts/check-evals.py fails CI for any skill or command without full eval coverage unless it
+# is listed here. Listing one that is fully covered also fails, so when you write a suite, remove
+# its line in the same change. This list only shrinks; the goal is an empty file.
+forge-release/forge-release
+forge-tracker/catchup
+forge-tracker/forge-tracker
+forge-tracker/groom
+forge-tracker/next
+session-decisions/session-decisions
+term-recorder/term-recorder
+worktree-tidy/worktree-tidy
