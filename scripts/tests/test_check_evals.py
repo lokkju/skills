@@ -12,6 +12,7 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check-evals.py"
 spec = importlib.util.spec_from_file_location("check_evals", SCRIPT)
+assert spec is not None and spec.loader is not None
 ce = importlib.util.module_from_spec(spec)
 sys.modules["check_evals"] = ce
 spec.loader.exec_module(ce)

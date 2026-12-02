@@ -427,7 +427,7 @@ class Linter:
         if unknown:
             self.error(path, "unknown-key", f"unknown {what} key(s): {', '.join(unknown)}")
 
-    def check_todo(self, text: str, path: Path) -> None:
+    def check_todo(self, text: object, path: Path) -> None:
         if isinstance(text, str) and TODO_MARKER.search(text):
             self.error(
                 path,
@@ -878,7 +878,8 @@ class Linter:
             g = grader.data
             if g.get("type") != "llm":
                 continue
-            criteria = g.get("criteria") if isinstance(g.get("criteria"), str) else ""
+            raw = g.get("criteria")
+            criteria = raw if isinstance(raw, str) else ""
             if g.get("focus") == "files":
                 why = "focus: files is the list of created paths; file_exists checks that free"
             elif self.LITERAL_CHECK.search(criteria):
